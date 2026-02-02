@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SIAM-CH • Dashboard</title>
+  <link rel="stylesheet" href="/styles.css" />
+
+  <!-- WebJars -->
+  <script defer src="/webjars/sockjs-client/1.5.1/sockjs.min.js"></script>
+  <script defer src="/webjars/stomp-websocket/2.3.4/stomp.min.js"></script>
+
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<div class="bg">
+  <div class="bg-blob b1"></div>
+  <div class="bg-blob b2"></div>
+  <div class="bg-blob b3"></div>
+</div>
+
+<div class="shell">
+  <aside class="side glass">
+    <div class="brand">
+      <div class="mark">
+        <span class="mark-inner">S</span>
+      </div>
+      <div class="brand-txt">
+        <div class="brand-title">SIAM-CH</div>
+        <div class="brand-sub">Sistema Inteligente de Alertas</div>
+      </div>
+    </div>
+
+    <div class="side-card">
+      <div class="side-row">
+        <div class="k">WebSocket</div>
+        <div id="wsBadge" class="badge warn">conectando…</div>
+      </div>
+      <div class="side-row">
+        <div class="k">Station</div>
+        <div class="v" id="sidebarStation">S1</div>
+      </div>
+      <div class="side-row">
+        <div class="k">Última alerta</div>
+        <div class="v muted" id="lastAlertTs">—</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-btn active" data-view="alerts">
+        <span class="ico">⚡</span> Alertas
+      </button>
+      <button class="nav-btn" data-view="strategy">
+        <span class="ico">🧠</span> Estrategia
+      </button>
+      <button class="nav-btn" data-view="simulator">
+        <span class="ico">🧪</span> Simulador
+      </button>
+      <button class="nav-btn" data-view="audit">
+        <span class="ico">🧾</span> Auditoría
+      </button>
+      <button class="nav-btn" data-view="about">
+        <span class="ico">🧩</span> Patrones
+      </button>
+    </nav>
+
+    <div class="side-foot muted">
+      Demo lista para presentación • sin terminal
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top glass">
+      <div>
+        <div class="crumb">SIAM-CH</div>
+        <h1 id="viewTitle">Alertas</h1>
+        <div class="muted" id="viewSubtitle">REST + Realtime (WebSocket)</div>
+      </div>
+
+<div class="top-actions">
+  <div class="ctrl">
+    <div class="ctrl-label">Station</div>
+    <input id="stationInput" class="input small" value="S1"/>
+  </div>
+
+  <div class="ctrl">
+    <div class="ctrl-label">Parameter</div>
+    <select id="globalParamSelect" class="input small">
+      <option value="pH" selected>pH</option>
+      <option value="turbidity">turbidity</option>
+      <option value="temperature">temperature</option>
+      <option value="conductivity">conductivity</option>
+    </select>
+  </div>
+
+  <button id="refreshBtn" class="btn ghost">Recargar</button>
+</div>
+
+    </header>
+
+    <!-- ALERTAS -->
+    <section class="view" id="view-alerts">
+      <div class="grid">
+        <div class="card glass">
+          <div class="card-h">
+            <div class="card-title">Filtros</div>
+            <div class="muted">OPEN / ACKED / CLOSED</div>
+          </div>
+
+          <div class="row-2">
+            <div class="ctrl">
+              <div class="ctrl-label">Status</div>
+              <select id="statusSelect" class="input">
+                <option value="OPEN" selected>OPEN</option>
+                <option value="ACKED">ACKED</option>
+                <option value="CLOSED">CLOSED</option>
+                <option value="">(todos)</option>
+              </select>
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-label">Buscar (id/param)</div>
+              <input id="searchInput" class="input" placeholder="pH o 6173cf…"/>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="applyFiltersBtn" class="btn">Aplicar</button>
+            <button id="clearBtn" class="btn ghost">Limpiar</button>
+          </div>
+
+          <div class="kpis">
+            <div class="kpi">
+              <div class="kpi-k">En tabla</div>
+              <div id="kpiCount" class="kpi-v">0</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-k">OPEN</div>
+              <div id="kpiOpen" class="kpi-v">0</div>
+            </div>
+            <div class="kpi">
+              <div class="kpi-k">ACKED</div>
+              <div id="kpiAck" class="kpi-v">0</div>
+            </div>
+          </div>
+          <div class="sev-panel">
+            <div class="sev-head">
+                <div class="card-title">Severidad (en vista)</div>
+                <div class="muted">Distribución LOW → CRITICAL</div>
+            </div>
+
+            <div class="sev-row">
+                <div class="sev-label">LOW</div>
+                <div class="sev-bar"><div id="barLOW" class="sev-fill"></div></div>
+                <div id="countLOW" class="sev-count">0</div>
+            </div>
+
+            <div class="sev-row">
+                <div class="sev-label">MEDIUM</div>
+                <div class="sev-bar"><div id="barMEDIUM" class="sev-fill"></div></div>
+                <div id="countMEDIUM" class="sev-count">0</div>
+            </div>
+
+            <div class="sev-row">
+                <div class="sev-label">HIGH</div>
+                <div class="sev-bar"><div id="barHIGH" class="sev-fill"></div></div>
+                <div id="countHIGH" class="sev-count">0</div>
+            </div>
+
+            <div class="sev-row">
+                <div class="sev-label">CRITICAL</div>
+                <div class="sev-bar"><div id="barCRITICAL" class="sev-fill"></div></div>
+                <div id="countCRITICAL" class="sev-count">0</div>
+            </div>
+            </div>
+
+        </div>
+
+        <div class="card glass">
+          <div class="card-h">
+            <div class="card-title">Actividad</div>
+            <div class="muted">Narración del flujo (Observer→Strategy→Command)</div>
+          </div>
+          <pre id="logBox" class="log"></pre>
+        </div>
+      </div>
+
+      <div class="card glass table">
+        <div class="card-h">
+          <div class="card-title">Alertas (realtime)</div>
+          <div class="muted">/topic/alerts + /topic/alerts/ack</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+            <tr>
+              <th>ID</th>
+              <th>Station</th>
+              <th>Param</th>
+              <th>Severity</th>
+              <th>Status</th>
+              <th>TS</th>
+              <th>Acción</th>
+            </tr>
+            </thead>
+            <tbody id="alertsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ESTRATEGIA -->
+    <section class="view hidden" id="view-strategy">
+      <div class="grid">
+        <div class="card glass">
+          <div class="card-h">
+            <div class="card-title">Configurar Strategy</div>
+            <div class="muted">Guarda en BD (station_parameter_strategy)</div>
+          </div>
+
+          <div class="row-2">
+            <div class="ctrl">
+            <div class="ctrl-label">Parameter</div>
+            <div class="pill">
+                <span class="muted">Usando:</span>
+                <span id="strategyParamBadge" class="v">pH</span>
+            </div>
+            </div>
+
+            <div class="ctrl">
+              <div class="ctrl-label">Strategy</div>
+              <select id="strategySelect" class="input">
+                <option value="THRESHOLD" selected>THRESHOLD</option>
+                <option value="MOVING_AVERAGE">MOVING_AVERAGE</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row-3">
+            <div class="ctrl">
+              <div class="ctrl-label">min</div>
+              <input id="minInput" class="input" type="number" step="0.1" value="6.5"/>
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-label">max</div>
+              <input id="maxInput" class="input" type="number" step="0.1" value="8.5"/>
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-label">windowSize</div>
+              <input id="windowInput" class="input" type="number" step="1" value="10"/>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="saveStrategyBtn" class="btn">Guardar</button>
+            <button id="loadStrategyBtn" class="btn ghost">Cargar actual</button>
+          </div>
+
+          <div class="muted hint">
+            En demo: cambia Strategy sin tocar código y luego genera una medición en “Simulador”.
+          </div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-h">
+            <div class="card-title">Strategy actual (REST)</div>
+            <div class="muted">GET /admin/strategies</div>
+          </div>
+          <pre id="strategyBox" class="log"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- SIMULADOR -->
+    <section class="view hidden" id="view-simulator">
+      <div class="grid">
+        <div class="card glass">
+          <div class="card-h">
+            <div class="card-title">Simulador de mediciones</div>
+            <div class="muted">POST /measurements (sin curl)</div>
+          </div>
+
+          <div class="row-2">
+            <div class="ctrl">
+              <div class="ctrl-label">sensorId</div>
+              <input id="sensorInput" class="input" value="S1-PH"/>
+            </div>
+            <div class="ctrl">
+            <div class="ctrl-label">parameter</div>
+            <div class="pill">
+                <span class="muted">Usando:</span>
+                <span id="simParamBadge" class="v">pH</span>
+            </div>
+            </div>
+
+          </div>
+
+          <div class="row-2">
+            <div class="ctrl">
+              <div class="ctrl-label">value</div>
+              <input id="valueInput" class="input" type="number" step="0.1" value="7.2"/>
+            </div>
+            <div class="ctrl">
+              <div class="ctrl-label">Modo</div>
+              <div class="pill">
+                <span class="muted">Normal</span>
+                <span class="muted">/</span>
+                <span class="muted">Anomalía</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="sendMeasurementBtn" class="btn">Enviar medición</button>
+            <button id="sendAnomalyBtn" class="btn danger">Enviar anomalía</button>
+          </div>
+
+          <div class="muted hint">
+            “Anomalía” envía pH=9.5 para generar alerta rápida (ideal para presentación).
+          </div>
+        </div>
+
+        <div class="card glass">
+          <div class="card-h">
+            <div class="card-title">Última respuesta</div>
+            <div class="muted">Confirmación del backend</div>
+          </div>
+          <pre id="simResponseBox" class="log"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- AUDITORÍA -->
+    <section class="view hidden" id="view-audit">
+      <div class="card glass">
+        <div class="card-h">
+          <div class="card-title">Auditoría (CommandBus)</div>
+          <div class="muted">GET /audit (últimos 100)</div>
+        </div>
+
+        <div class="btn-row">
+          <button id="auditReloadBtn" class="btn">Recargar auditoría</button>
+          <button id="auditClearBtn" class="btn ghost">Limpiar tabla</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+            <tr>
+              <th>TS</th>
+              <th>Command</th>
+              <th>Actor</th>
+              <th>Success</th>
+              <th>Payload</th>
+            </tr>
+            </thead>
+            <tbody id="auditTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PATRONES -->
+    <section class="view hidden" id="view-about">
+      <div class="card glass">
+        <div class="card-h">
+          <div class="card-title">Patrones aplicados</div>
+          <div class="muted">Resumen listo para diapositiva</div>
+        </div>
+
+        <div class="chips">
+          <span class="chip">Observer</span>
+          <span class="chip">Strategy</span>
+          <span class="chip">Command</span>
+          <span class="chip">Factory Method</span>
+          <span class="chip">Abstract Factory</span>
+          <span class="chip">Singleton</span>
+        </div>
+
+        <div class="cols">
+          <div class="block">
+            <h3>Observer</h3>
+            <ul>
+              <li>TelemetryEventBus publica eventos</li>
+              <li>Subscribers reaccionan sin acoplarse</li>
+              <li>Realtime via /topic/alerts</li>
+            </ul>
+          </div>
+          <div class="block">
+            <h3>Strategy</h3>
+            <ul>
+              <li>StrategyResolver elige algoritmo</li>
+              <li>Configurable desde BD</li>
+              <li>Sin cambios de código</li>
+            </ul>
+          </div>
+          <div class="block">
+            <h3>Command</h3>
+            <ul>
+              <li>ACK como comando auditable</li>
+              <li>CommandBus registra execution</li>
+              <li>command_audit + vista auditoría</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast hidden"></div>
+  </main>
+</div>
+</body>
+</html>

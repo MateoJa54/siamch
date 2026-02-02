@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: siamch
+  datasource:
+    url: jdbc:postgresql://localhost:5432/siamch
+    username: siamch
+    password: siamch
+
+  jpa:
+     properties:
+      hibernate:
+        default_schema: public
+        ddl-auto: validate
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    default-schema: public
